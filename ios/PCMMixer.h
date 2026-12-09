@@ -15,6 +15,38 @@ constexpr uint32_t channels = 2;
 constexpr uint32_t streamWindowFrames = sampleRate * 2;
 constexpr uint32_t streamSafetyFrames = 8192;
 
+// Meters follow Android's SampleSource: a buffer's peak in dB, scaled between the
+// track's quietest and loudest 2048-sample chunk. Android takes 10 * log10 of the
+// peak, so this does too and both platforms' meters look the same.
+constexpr float meterFloorDb = -40;
+constexpr size_t meterChunkSamples = 2048;
+
+inline float MeterDb(float peak) {
+    return peak > 0 ? std::max(meterFloorDb, 10 * std::log10(peak)) : meterFloorDb;
+}
+
+struct LevelRange {
+    float minDb = 0, maxDb = meterFloorDb;
+    void add(const float *samples, size_t count) {
+        for (size_t start = 0; start < count; start += meterChunkSamples) {
+            const size_t end = std::min(count, start + meterChunkSamples);
+            float low = 1, high = 0;
+            for (size_t i = start; i < end; ++i) {
+                const float magnitude = std::abs(samples[i]);
+                low = std::min(low, magnitude);
+                high = std::max(high, magnitude);
+            }
+            minDb = std::min(minDb, MeterDb(low));
+            if (high > 0) maxDb = std::max(maxDb, 10 * std::log10(high));
+        }
+    }
+};
+
+inline float MeterLevel(float peak, float minDb, float maxDb) {
+    if (!(maxDb > minDb)) return 0;
+    return std::max(0.f, std::min(1.f, (MeterDb(peak) - minDb) / (maxDb - minDb)));
+}
+
 struct Track {
     // Full song when capacityFrames is 0. Otherwise a ring: frame F is samples[(F % capacityFrames) * channelCount].
     std::vector<float> samples;
@@ -27,6 +59,8 @@ struct Track {
     void *audioFile = nullptr;
     std::mutex decodeLock;
     std::atomic<float> volume{1}, pan{0}, amplitude{0};
+    // Set by DecodeTrack before the track reaches the mixer.
+    float minDb = meterFloorDb, maxDb = 0;
 
     uint64_t frameCount() const {
         const uint64_t length = lengthFrames.load(std::memory_order_acquire);
@@ -63,7 +97,7 @@ struct Mixer {
             const uint64_t songFrames = track->frameCount();
             const bool streaming = track->capacityFrames != 0;
             const uint32_t cap = streaming ? track->capacityFrames : uint32_t(std::min<uint64_t>(songFrames, 0xffffffffu));
-            double energy = 0;
+            float peak = 0;
             if (cap != 0 && track->samples.size() >= size_t(cap) * trackChannels) {
                 const uint64_t ready = streaming ? track->readyUntil.load(std::memory_order_acquire) : songFrames;
                 const uint64_t from = streaming ? track->validFrom.load(std::memory_order_acquire) : 0;
@@ -75,19 +109,18 @@ struct Mixer {
                     const size_t index = size_t(frame % cap);
                     float l, r;
                     if (trackChannels == 1) {
-                        const float sample = track->samples[index];
-                        l = sample * left;
-                        r = sample * right;
+                        l = r = track->samples[index];
                     } else {
-                        l = track->samples[index * 2] * left;
-                        r = track->samples[index * 2 + 1] * right;
+                        l = track->samples[index * 2];
+                        r = track->samples[index * 2 + 1];
                     }
-                    output[i * channels] += l;
-                    output[i * channels + 1] += r;
-                    energy += (double(l) * l + double(r) * r) / 2;
+                    peak = std::max(peak, std::max(std::abs(l), std::abs(r)));
+                    output[i * channels] += l * left;
+                    output[i * channels + 1] += r * right;
                 }
             }
-            track->amplitude.store(frames ? std::min(1.0, std::sqrt(energy / frames)) : 0);
+            // JS divides by the fader volume, so the meter keeps it.
+            track->amplitude.store(MeterLevel(peak, track->minDb, track->maxDb) * volume);
         }
         for (size_t i = 0; i < size_t(frames) * channels; ++i)
             output[i] = std::max(-1.0f, std::min(1.0f, output[i]));

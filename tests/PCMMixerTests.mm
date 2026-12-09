@@ -90,6 +90,29 @@ int main(int argc, const char **argv) {
         mixer.render(output, 1);
         assert(std::abs(output[0] - 0.25f) < 1e-5);
 
+        // Meters follow Android: peak dB scaled into the track's range, times the fader volume.
+        audiomixer::LevelRange range;
+        const float quiet[4] = {0.f, 0.1f, -0.01f, 0.05f};
+        range.add(quiet, 4);
+        assert(range.minDb == audiomixer::meterFloorDb && std::abs(range.maxDb + 10) < 1e-4);
+        assert(audiomixer::MeterLevel(0, -40, 0) == 0);
+        assert(std::abs(audiomixer::MeterLevel(0.1f, -40, 0) - 0.75f) < 1e-5);
+        assert(audiomixer::MeterLevel(1, -40, -10) == 1);
+        assert(audiomixer::MeterLevel(0.5f, -40, -40) == 0);
+        auto metered = std::make_shared<audiomixer::Track>();
+        metered->channelCount = 2;
+        metered->samples = {0.01f, -0.1f, 0.05f, 0.f};
+        metered->minDb = -40;
+        metered->maxDb = -10;
+        metered->volume = 0.5;
+        metered->pan = -1;
+        mixer.tracks = {metered};
+        mixer.length = 2;
+        mixer.position = 0;
+        mixer.render(output, 2);
+        // Panned hard left still meters the right channel's -0.1 peak, like Android.
+        assert(std::abs(metered->amplitude - 0.5f) < 1e-5);
+
         assert(argc > 1);
         for (int i = 1; i < argc; ++i) {
             NSError *error = nil;
@@ -105,6 +128,9 @@ int main(int argc, const char **argv) {
                 energy += double(sample) * sample;
             }
             assert(energy > 1);
+            // The fixtures are 0.4 sines that start at 0: 10 * log10(0.4) is about -4 dB.
+            assert(decoded->minDb == audiomixer::meterFloorDb);
+            assert(decoded->maxDb > -5 && decoded->maxDb < -3);
             mixer.tracks = {decoded}; mixer.length = frames; mixer.position = frames - 1;
             mixer.render(output, 4);
             assert(output[2] == 0 && mixer.position == frames);
@@ -117,6 +143,13 @@ int main(int argc, const char **argv) {
         assert(streamed->samples.size() == size_t(8000) * streamed->channelCount);
         const uint64_t primed = streamed->readyUntil.load();
         assert(primed > 4000 && primed <= 8000);
+        // Measuring the whole file first must not change the range or what plays from frame 0.
+        NSError *wholeError = nil;
+        auto whole = DecodeTrack([NSURL fileURLWithPath:@(argv[1])], &wholeError);
+        assert(whole && !wholeError);
+        assert(streamed->minDb == whole->minDb && streamed->maxDb == whole->maxDb);
+        for (size_t i = 0; i < size_t(4000) * streamed->channelCount; ++i)
+            assert(streamed->samples[i] == whole->samples[i]);
         mixer.tracks = {streamed};
         mixer.length = streamed->frameCount();
         mixer.position = 4000;

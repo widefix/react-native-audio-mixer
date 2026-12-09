@@ -110,6 +110,24 @@ inline void audiomixer::Track::seekTo(uint64_t frame) {
     FillWindow(this, frame);
 }
 
+// A streamed track only keeps a window in memory, so its meter range needs one
+// pass over the whole file. Leaves the file at frame 0.
+static OSStatus MeasureLevels(ExtAudioFileRef file, uint32_t trackChannels, audiomixer::Track &track) {
+    audiomixer::LevelRange range;
+    float chunk[4096 * audiomixer::channels];
+    while (true) {
+        UInt32 frames = 4096;
+        AudioBufferList buffers = {1, {{trackChannels, UInt32(sizeof(float) * frames * trackChannels), chunk}}};
+        const OSStatus status = ExtAudioFileRead(file, &frames, &buffers);
+        if (status != noErr) return status;
+        if (frames == 0) break;
+        range.add(chunk, size_t(frames) * trackChannels);
+    }
+    track.minDb = range.minDb;
+    track.maxDb = range.maxDb;
+    return ExtAudioFileSeek(file, 0);
+}
+
 struct OpenedAudioFile {
     ExtAudioFileRef file = nullptr;
     ~OpenedAudioFile() { if (file) ExtAudioFileDispose(file); }
@@ -157,6 +175,11 @@ static std::shared_ptr<audiomixer::Track> DecodeTrack(NSURL *url, NSError **erro
         track->channelCount = trackChannels;
         track->fileSampleRate = rate;
         if (estimated > window) {
+            status = MeasureLevels(audio.file, trackChannels, *track);
+            if (status != noErr) {
+                if (error) *error = DecodeError(status);
+                return nullptr;
+            }
             const size_t count = size_t(window) * trackChannels;
             {
                 static std::mutex allocationLock;
@@ -203,6 +226,10 @@ static std::shared_ptr<audiomixer::Track> DecodeTrack(NSURL *url, NSError **erro
             if (error) *error = DecodeError(status);
             return nullptr;
         }
+        audiomixer::LevelRange range;
+        range.add(track->samples.data(), track->samples.size());
+        track->minDb = range.minDb;
+        track->maxDb = range.maxDb;
         track->lengthFrames.store(track->samples.size() / trackChannels, std::memory_order_release);
         return track;
     } catch (const std::bad_alloc &) {

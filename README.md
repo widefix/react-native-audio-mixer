@@ -110,7 +110,7 @@ Values outside the ranges above are clamped.
 | `DownloadComplete` | `Record<url, TrackId>` | Every track is ready to play. |
 | `MixerDurationSet` | `number` | Length of the longest track, in seconds. |
 | `PlaybackProgress` | `{ progress: number }` | About every 100 ms while playing, from `0` to `1`. |
-| `TracksAmplitudes` | `{ amplitudes: Record<TrackId, number> }` | About every 100 ms while playing. The scale differs between iOS and Android. |
+| `TracksAmplitudes` | `{ amplitudes: Record<TrackId, number> }` | About every 100 ms while playing. From 0 to the track's volume: the peak level in dB, scaled between the track's quietest and loudest level, times its volume. Same scale on iOS and Android. |
 | `PlaybackPaused` | `null` | Playback paused after an interruption or audio focus loss. |
 | `DownloadErrors` | `{ errMsg: string; reason?: string }` | A track failed to download or decode. The mixer is reset. |
 | `AppErrorsX` | `{ errMsg: string }` | Any other native error, such as an unknown track id. |
