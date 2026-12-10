@@ -43,7 +43,7 @@ struct LevelRange {
 };
 
 inline float MeterLevel(float peak, float minDb, float maxDb) {
-    if (!(maxDb > minDb)) return 0;
+    if (!(maxDb > minDb)) return maxDb > meterFloorDb && MeterDb(peak) >= maxDb ? 1.f : 0.f;
     return std::max(0.f, std::min(1.f, (MeterDb(peak) - minDb) / (maxDb - minDb)));
 }
 
