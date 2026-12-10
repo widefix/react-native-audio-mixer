@@ -304,34 +304,39 @@ RCT_EXPORT_METHOD(downloadAudioFiles:(NSArray<NSString *> *)urls) {
                 RNAudioMixer *loader = weakSelf;
                 if (!error && location && loader)
                     saved = [loader copyStemAtLocation:location name:name directory:stemsDirectory error:&error];
-                if (!error && saved) track = DecodeTrack(saved, &error);
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    RNAudioMixer *self = weakSelf;
-                    if (!self || generation != self->_generation) {
-                        track.reset();
-                        NSFileManager *fm = NSFileManager.defaultManager;
-                        if (saved) [fm removeItemAtURL:saved error:nil];
-                        if (stemsDirectory.length && (!self || ![stemsDirectory isEqualToString:self->_stemsDirectory]))
-                            [fm removeItemAtPath:stemsDirectory error:nil];
-                        return;
-                    }
-                    if (!track) {
-                        [self resetApp];
-                        NSMutableDictionary *body = [@{@"errMsg": error.localizedDescription ?: @"Cannot decode downloaded audio"} mutableCopy];
-                        if (error.userInfo[@"reason"]) body[@"reason"] = error.userInfo[@"reason"];
-                        [self sendEventWithName:@"DownloadErrors" body:body];
-                        return;
-                    }
-                    {
-                        std::lock_guard<std::mutex> lock(self->_tracksMutex);
-                        self->_trackIndices[name] = @(self->_mixer.tracks.size());
-                        self->_mixer.tracks.push_back(track);
-                        self->_mixer.length = std::max(self->_mixer.length, track->frameCount());
-                    }
-                    self->_urlMap[urlString] = name;
-                    [self sendEventWithName:@"TrackLoaded" body:@{@"name": name}];
-                    if (--self->_pending == 0) [self finishDownloads];
-                });
+                // DecodeTrack also reads the whole file to measure its meter range. URLSession
+                // calls back on a serial queue, so decode on a concurrent one.
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ @autoreleasepool {
+                    NSError *loadError = error;
+                    if (!loadError && saved) track = DecodeTrack(saved, &loadError);
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        RNAudioMixer *self = weakSelf;
+                        if (!self || generation != self->_generation) {
+                            track.reset();
+                            NSFileManager *fm = NSFileManager.defaultManager;
+                            if (saved) [fm removeItemAtURL:saved error:nil];
+                            if (stemsDirectory.length && (!self || ![stemsDirectory isEqualToString:self->_stemsDirectory]))
+                                [fm removeItemAtPath:stemsDirectory error:nil];
+                            return;
+                        }
+                        if (!track) {
+                            [self resetApp];
+                            NSMutableDictionary *body = [@{@"errMsg": loadError.localizedDescription ?: @"Cannot decode downloaded audio"} mutableCopy];
+                            if (loadError.userInfo[@"reason"]) body[@"reason"] = loadError.userInfo[@"reason"];
+                            [self sendEventWithName:@"DownloadErrors" body:body];
+                            return;
+                        }
+                        {
+                            std::lock_guard<std::mutex> lock(self->_tracksMutex);
+                            self->_trackIndices[name] = @(self->_mixer.tracks.size());
+                            self->_mixer.tracks.push_back(track);
+                            self->_mixer.length = std::max(self->_mixer.length, track->frameCount());
+                        }
+                        self->_urlMap[urlString] = name;
+                        [self sendEventWithName:@"TrackLoaded" body:@{@"name": name}];
+                        if (--self->_pending == 0) [self finishDownloads];
+                    });
+                }});
             }
         }];
         [_downloads addObject:task];
