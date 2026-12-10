@@ -14,8 +14,8 @@ Pod::Spec.new do |s|
   s.platforms    = { :ios => min_ios_version_supported }
   s.source       = { :git => "https://github.com/widefix/react-native-audio-mixer.git", :tag => "v#{s.version}" }
 
-  s.source_files = "ios/**/*.{h,m,mm}"
-  s.private_header_files = "ios/PCMMixer.h", "ios/PCMDecoder.h", "ios/vendor/miniaudio.h"
+  s.source_files = "ios/**/*.{h,m,mm}", "cpp/**/*.h"
+  s.private_header_files = "ios/PCMMixer.h", "ios/PCMDecoder.h", "ios/vendor/miniaudio.h", "cpp/MasterLimiter.h"
   s.frameworks = "AVFoundation", "AudioToolbox", "CoreAudio", "UIKit"
   s.libraries = "c++"
 

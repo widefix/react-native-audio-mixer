@@ -21,6 +21,7 @@
 
 #include <oboe/Oboe.h>
 
+#include "MasterLimiter.h"
 #include "SampleSource.h"
 
 namespace iolib {
@@ -103,6 +104,9 @@ namespace iolib {
         std::vector<SampleSource*>  mSampleSources;
 
         bool    mOutputReset;
+
+        // +6 dB and a -1 dBFS limiter on the summed mix.
+        audiomixer::MasterLimiter mLimiter;
 
         std::shared_ptr<MyDataCallback> mDataCallback;
         std::shared_ptr<MyErrorCallback> mErrorCallback;

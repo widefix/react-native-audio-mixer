@@ -6,11 +6,15 @@ low-latency controls and a native engine designed to keep memory use low.
 
 - **Synchronized playback.** Start, pause, and seek all tracks together on a shared timeline.
 - **Responsive mixing.** Adjust each track's volume and stereo pan during playback. Build mute and solo controls with the same volume API.
+- **Loud without distortion.** The summed mix gets +6 dB, then a limiter keeps it under −1 dBFS, so loud songs with every track at full volume don't clip.
 - **Live feedback.** Drive a seek bar and per-track level meters with typed playback events.
 
 Mixing runs in native code. iOS decodes audio with AudioToolbox and mixes
 with [miniaudio](https://miniaud.io). Android converts audio with ffmpeg-kit
-and mixes with [Oboe](https://github.com/google/oboe).
+and mixes with [Oboe](https://github.com/google/oboe). Both platforms share one
+master stage ([`cpp/MasterLimiter.h`](cpp/MasterLimiter.h)): +6 dB of gain, then a
+1.5 ms lookahead limiter with its ceiling at −1 dBFS and a 250 ms release. Level
+meters read each track before this stage.
 
 ## Installation
 

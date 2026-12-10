@@ -11,6 +11,7 @@
     "src",
     "lib",
     "android",
+    "cpp",
     "ios",
     "*.podspec",
     "!ios/build",

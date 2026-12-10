@@ -7,6 +7,8 @@
 #include <mutex>
 #include <vector>
 
+#include "../cpp/MasterLimiter.h"
+
 namespace audiomixer {
 constexpr uint32_t sampleRate = 48000;
 constexpr uint32_t channels = 2;
@@ -84,8 +86,15 @@ struct Mixer {
     std::vector<std::shared_ptr<Track>> tracks;
     std::atomic<uint64_t> position{0};
     uint64_t length = 0;
+    MasterLimiter limiter{float(sampleRate)};
 
     void render(float *output, uint32_t frames) {
+        mix(output, frames);
+        limiter.process(output, frames, channels);
+    }
+
+    // Sums the tracks at the shared position, before the master stage.
+    void mix(float *output, uint32_t frames) {
         std::fill_n(output, size_t(frames) * channels, 0.0f);
         const uint64_t start = position.load();
         for (const auto &track : tracks) {
@@ -122,8 +131,6 @@ struct Mixer {
             // JS divides by the fader volume, so the meter keeps it.
             track->amplitude.store(MeterLevel(peak, track->minDb, track->maxDb) * volume);
         }
-        for (size_t i = 0; i < size_t(frames) * channels; ++i)
-            output[i] = std::max(-1.0f, std::min(1.0f, output[i]));
         position.store(std::min(length, start + frames));
     }
 };
