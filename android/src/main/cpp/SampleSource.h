@@ -98,6 +98,10 @@ namespace iolib {
         float mMaxDecibels;
         float mLastAmplitude = 0.0f;
 
+        static constexpr int32_t kMaxSampleChannels = 2;
+        static constexpr int32_t kMixChunkFrames = 1024;
+        float mMixBuffer[kMixChunkFrames * kMaxSampleChannels];
+
         parselib::FileInputStream mStream;
         parselib::WavStreamReader mReader;
 
