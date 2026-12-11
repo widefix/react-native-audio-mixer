@@ -15,9 +15,10 @@
  */
 
 #include <math.h>
+#include <algorithm>
+#include <cmath>
 #include "SampleSource.h"
 
-static const char *TAG = "SampleSource";
 static const float MIN_DB = -40;
 
 namespace iolib {
@@ -84,76 +85,47 @@ namespace iolib {
         int32_t sampleChannels = mReader.getNumChannels();
         int32_t numSamples = mReader.getNumSampleFrames() * sampleChannels;
         int32_t samplesLeft = numSamples - mCurSampleIndex;
-        int32_t numWriteFrames = mIsPlaying
+        int32_t numWriteFrames = mIsPlaying && sampleChannels >= 1 && sampleChannels <= kMaxSampleChannels
                                  ? std::min(numFrames, samplesLeft / sampleChannels)
                                  : 0;
 
-        float* buffer = new float[numWriteFrames * sampleChannels];
-
-        mReader.getDataFloat(buffer, numWriteFrames);
-
         float amplitudeMax = 0;
 
-        if (numWriteFrames != 0) {
-            if ((sampleChannels == 1) && (numChannels == 1)) {
-                // MONO output from MONO samples
-                for (int32_t frameIndex = 0; frameIndex < numWriteFrames * sampleChannels;) {
-                    mCurSampleIndex++;
-                    if (abs(buffer[frameIndex]) > amplitudeMax) {
-                        amplitudeMax = abs(buffer[frameIndex]);
-                    }
-                    outBuff[frameIndex] += buffer[frameIndex++] * mGain;
-                }
-            } else if ((sampleChannels == 1) && (numChannels == 2)) {
-                // STEREO output from MONO samples
-                int dstSampleIndex = 0;
-                for (int32_t frameIndex = 0; frameIndex < numWriteFrames * sampleChannels;) {
-                    mCurSampleIndex++;
-                    if (abs(buffer[frameIndex]) > amplitudeMax) {
-                        amplitudeMax = abs(buffer[frameIndex]);
-                    }
-                    outBuff[dstSampleIndex++] += buffer[frameIndex] * mLeftGain;
-                    outBuff[dstSampleIndex++] += buffer[frameIndex++] * mRightGain;
-                }
-            } else if ((sampleChannels == 2) && (numChannels == 1)) {
-                // MONO output from STEREO samples
-                int dstSampleIndex = 0;
-                for (int32_t frameIndex = 0; frameIndex < numWriteFrames * sampleChannels;) {
-                    mCurSampleIndex += 2;
-                    if (abs(buffer[frameIndex]) > amplitudeMax) {
-                        amplitudeMax = abs(buffer[frameIndex]);
-                    }
-                    if (abs(buffer[frameIndex + 1]) > amplitudeMax) {
-                        amplitudeMax = abs(buffer[frameIndex + 1]);
-                    }
-                    outBuff[dstSampleIndex++] += buffer[frameIndex++] * mLeftGain +
-                                                 buffer[frameIndex++] * mRightGain;
-                }
-            } else if ((sampleChannels == 2) && (numChannels == 2)) {
-                // STEREO output from STEREO samples
-                int dstSampleIndex = 0;
+        // The audio callback must not allocate, so read through one fixed buffer in chunks.
+        for (int32_t done = 0; done < numWriteFrames;) {
+            int32_t chunkFrames = std::min(numWriteFrames - done, kMixChunkFrames);
+            mReader.getDataFloat(mMixBuffer, chunkFrames);
+            float* out = outBuff + done * numChannels;
 
-                for (int32_t frameIndex = 0; frameIndex < numWriteFrames * sampleChannels;) {
-                    mCurSampleIndex += 2;
-                    if (abs(buffer[frameIndex]) > amplitudeMax) {
-                        amplitudeMax = abs(buffer[frameIndex]);
+            for (int32_t frame = 0; frame < chunkFrames; frame++) {
+                if (sampleChannels == 1) {
+                    float sample = mMixBuffer[frame];
+                    amplitudeMax = std::max(amplitudeMax, std::fabs(sample));
+                    if (numChannels == 1) {
+                        out[frame] += sample * mGain;
+                    } else {
+                        out[frame * 2] += sample * mLeftGain;
+                        out[frame * 2 + 1] += sample * mRightGain;
                     }
-                    if (abs(buffer[frameIndex + 1]) > amplitudeMax) {
-                        amplitudeMax = abs(buffer[frameIndex + 1]);
+                } else {
+                    float left = mMixBuffer[frame * 2];
+                    float right = mMixBuffer[frame * 2 + 1];
+                    amplitudeMax = std::max(amplitudeMax, std::max(std::fabs(left), std::fabs(right)));
+                    if (numChannels == 1) {
+                        out[frame] += left * mLeftGain + right * mRightGain;
+                    } else {
+                        out[frame * 2] += left * mLeftGain;
+                        out[frame * 2 + 1] += right * mRightGain;
                     }
-                    outBuff[dstSampleIndex++] += buffer[frameIndex++] * mLeftGain;
-                    outBuff[dstSampleIndex++] += buffer[frameIndex++] * mRightGain;
                 }
             }
+            mCurSampleIndex += chunkFrames * sampleChannels;
+            done += chunkFrames;
         }
 
         float logPower = fmax((float)MIN_DB, log10(amplitudeMax) * (float)10);
-        __android_log_print(ANDROID_LOG_INFO, TAG, "log power %f", logPower);
-        __android_log_print(ANDROID_LOG_INFO, TAG, "min decibels %f", mMinDecibels);
-        __android_log_print(ANDROID_LOG_INFO, TAG, "max decibels %f", mMaxDecibels);
         float scaledPower = fmin((float)1, (logPower - mMinDecibels) / (mMaxDecibels - mMinDecibels));
         mLastAmplitude = scaledPower * mGain;
-        delete[] buffer;
 
         // silence
         // no need as the output buffer would need to have been filled with silence

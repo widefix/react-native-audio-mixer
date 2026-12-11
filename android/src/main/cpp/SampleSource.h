@@ -17,6 +17,7 @@
 #ifndef _PLAYER_SAMPLESOURCE_
 #define _PLAYER_SAMPLESOURCE_
 
+#include <algorithm>
 #include <cstdint>
 
 #include "stream/FileInputStream.h"
@@ -97,14 +98,19 @@ namespace iolib {
         float mMaxDecibels;
         float mLastAmplitude = 0.0f;
 
+        static constexpr int32_t kMaxSampleChannels = 2;
+        static constexpr int32_t kMixChunkFrames = 1024;
+        float mMixBuffer[kMixChunkFrames * kMaxSampleChannels];
+
         parselib::FileInputStream mStream;
         parselib::WavStreamReader mReader;
 
         void calcGainFactors() {
-            // useful panning information: http://www.cs.cmu.edu/~music/icm-online/readings/panlaws/
-            float rightPan = (mPan * 0.5) + 0.5;
-            mRightGain = rightPan * mGain;
-            mLeftGain = (1.0 - rightPan) * mGain;    }
+            // Same balance law as iOS and the web: center leaves both channels at full gain,
+            // and panning only turns the opposite channel down.
+            mLeftGain = mGain * std::min(1.0f, 1.0f - mPan);
+            mRightGain = mGain * std::min(1.0f, 1.0f + mPan);
+        }
 
 
     };

@@ -4,7 +4,7 @@
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- *
+ * 
  *      http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
@@ -53,6 +53,12 @@ namespace iolib {
 
         memset(audioData, 0, static_cast<size_t>(numFrames) * static_cast<size_t>(mParent->mChannelCount) * sizeof(float));
 
+        // Seeks land here, between buffers, so no track moves while it is being mixed.
+        const float seek = mParent->mPendingSeek.exchange(kNoSeek);
+        if (seek != kNoSeek) {
+            mParent->applyPosition(seek);
+        }
+
         if (!mParent->isPlaying) {
             return DataCallbackResult::Continue;
         }
@@ -67,6 +73,9 @@ namespace iolib {
             }
         }
 
+        mParent->mLimiter.process(static_cast<float*>(audioData), static_cast<uint32_t>(numFrames),
+                                  static_cast<uint32_t>(mParent->mChannelCount));
+
         return DataCallbackResult::Continue;
     }
 
@@ -80,11 +89,23 @@ namespace iolib {
     }
 
     void SimpleMultiPlayer::setPosition(float position) {
+        // The audio callback applies it before it mixes the next buffer. While paused, that is
+        // the first buffer after resume.
+        mPendingSeek.store(position);
+    }
+
+    float SimpleMultiPlayer::getPosition() {
+        const float pending = mPendingSeek.load();
+        if (pending != kNoSeek) return pending;
+        return mNumSampleSources > 0 ? mSampleSources[0]->getPosition() : 0;
+    }
+
+    void SimpleMultiPlayer::applyPosition(float position) {
         this->position = position;
-        // set data position for each source stream
         for(int32_t index = 0; index < mNumSampleSources; index++) {
             mSampleSources[index]->setPosition(position);
         }
+        mLimiter.reset();
     }
 
     bool SimpleMultiPlayer::openStream() {
@@ -130,6 +151,9 @@ namespace iolib {
         }
 
         mSampleRate = mAudioStream->getSampleRate();
+        // No callback runs yet, so the limiter's settings can change here.
+        mLimiter.setSampleRate(static_cast<float>(mSampleRate));
+        mLimiter.reset();
 
         return true;
     }
@@ -211,6 +235,8 @@ void SimpleMultiPlayer::stopAllSources() {
         mSampleSources[i]->setStopMode();
         mSampleSources[i]->setPosition(0);
     }
+    mPendingSeek.store(kNoSeek);
+    mLimiter.reset();
 }
 
 void SimpleMultiPlayer::startAllSources() {
@@ -218,6 +244,8 @@ void SimpleMultiPlayer::startAllSources() {
         mSampleSources[i]->setPlayMode();
         mSampleSources[i]->setPosition(0);
     }
+    mPendingSeek.store(kNoSeek);
+    mLimiter.reset();
 }
 
 void SimpleMultiPlayer::setPan(int index, float pan) {

@@ -230,6 +230,7 @@ RCT_EXPORT_METHOD(setPlaybackPosition:(double)point) {
     [self stopFiller];
     for (const auto &track : tracks) track->seekTo(frame);
     _mixer.position.store(frame);
+    _mixer.limiter.reset();
     [self startFiller];
     [self kickFiller];
     if (playing) [self play];
@@ -251,6 +252,7 @@ RCT_EXPORT_METHOD(resetApp) {
         _mixer.length = 0;
         _mixer.position.store(0);
     }
+    _mixer.limiter.reset();
     [_trackIndices removeAllObjects];
     [_urlMap removeAllObjects];
     _pending = 0;

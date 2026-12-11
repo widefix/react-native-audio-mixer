@@ -15,6 +15,9 @@ add_library (
         wav/WavStreamReader.cpp
 )
 
+# Headers shared with iOS
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../../cpp)
+
 # Find the Oboe package
 find_package (oboe REQUIRED CONFIG)
 
