@@ -17,6 +17,7 @@
 #ifndef _PLAYER_SIMPLEMULTIPLAYER_H_
 #define _PLAYER_SIMPLEMULTIPLAYER_H_
 
+#include <atomic>
 #include <vector>
 
 #include <oboe/Oboe.h>
@@ -63,7 +64,10 @@ namespace iolib {
 
         void setGain(int index, float gain);
         float getGain(int index);
+        // Seeks to a fraction of the song. Safe while the stream is playing.
         void setPosition(float position);
+        // The pending seek if there is one, otherwise the first track's position.
+        float getPosition();
 
     private:
         class MyDataCallback : public oboe::AudioStreamDataCallback {
@@ -107,6 +111,12 @@ namespace iolib {
 
         // +6 dB and a -1 dBFS limiter on the summed mix.
         audiomixer::MasterLimiter mLimiter;
+
+        // Written by setPosition, applied by the audio callback.
+        static constexpr float kNoSeek = -1.0f;
+        std::atomic<float> mPendingSeek{kNoSeek};
+        static_assert(std::atomic<float>::is_always_lock_free, "the audio callback must not lock");
+        void applyPosition(float position);
 
         std::shared_ptr<MyDataCallback> mDataCallback;
         std::shared_ptr<MyErrorCallback> mErrorCallback;

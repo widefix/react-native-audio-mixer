@@ -102,10 +102,7 @@ Java_com_widefix_audiomixer_AudioMixerModule_resumeAudio(JNIEnv *env, jobject th
 extern "C"
 JNIEXPORT jfloat JNICALL
 Java_com_widefix_audiomixer_AudioMixerModule_getCurrentPosition(JNIEnv *env, jobject thiz) {
-    if (sources.empty())
-        return 0;
-
-    return sources[0]->getPosition();
+    return sPlayer.getPosition();
 }
 
 extern "C"
