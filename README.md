@@ -23,6 +23,8 @@ stereo pan controls.
 
 <video src="https://github.com/user-attachments/assets/f3070888-5ae5-4532-a0af-5ecec09b04cd" controls></video>
 
+[Open the video directly](https://github.com/user-attachments/assets/f3070888-5ae5-4532-a0af-5ecec09b04cd) if the embedded player is blocked.
+
 ## Installation
 
 ```sh
