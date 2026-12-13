@@ -21,7 +21,7 @@ meters read each track before this stage.
 This illustrated demo shows synchronized tracks and independent volume and
 stereo pan controls.
 
-<video src="https://github.com/user-attachments/assets/f3070888-5ae5-4532-a0af-5ecec09b04cd" controls></video>
+https://github.com/user-attachments/assets/f3070888-5ae5-4532-a0af-5ecec09b04cd
 
 [Open the video directly](https://github.com/user-attachments/assets/f3070888-5ae5-4532-a0af-5ecec09b04cd) if the embedded player is blocked.
 
