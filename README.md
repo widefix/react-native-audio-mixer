@@ -16,6 +16,13 @@ master stage ([`cpp/MasterLimiter.h`](cpp/MasterLimiter.h)): +6 dB of gain, then
 1.5 ms lookahead limiter with its ceiling at −1 dBFS and a 250 ms release. Level
 meters read each track before this stage.
 
+## How it works
+
+This illustrated demo shows synchronized tracks and independent volume and
+stereo pan controls.
+
+<video src="https://github.com/user-attachments/assets/f3070888-5ae5-4532-a0af-5ecec09b04cd" controls></video>
+
 ## Installation
 
 ```sh
@@ -158,6 +165,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for more.
 ## Credits
 
 Created by [WideFix](https://widefix.com).
+
+The demo music uses modified sounds from Freesound:
+
+- Bass: [Spol](https://freesound.org/people/Spol/sounds/78072/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Vocals: [mushino](https://freesound.org/people/mushino/sounds/455153/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Drums: [RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/463606/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Keys: [1LOVE](https://freesound.org/people/1LOVE/sounds/825661/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## License
 
