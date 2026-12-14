@@ -23,7 +23,7 @@ stereo pan controls.
 
 https://github.com/user-attachments/assets/353666f6-34e6-4917-8438-347e0c4ebf79
 
-[Open the video directly](https://github.com/user-attachments/assets/353666f6-34e6-4917-8438-347e0c4ebf79) if the embedded player is blocked.
+[Open the video directly](https://widefix.com/img/react-native-audio-mixer/mixer-explainer-master-emissary.mp4?v=1) if the embedded player is blocked.
 
 ## Installation
 
