@@ -21,9 +21,9 @@ meters read each track before this stage.
 This illustrated demo shows synchronized tracks and independent volume and
 stereo pan controls.
 
-https://github.com/user-attachments/assets/f3070888-5ae5-4532-a0af-5ecec09b04cd
+https://github.com/user-attachments/assets/353666f6-34e6-4917-8438-347e0c4ebf79
 
-[Open the video directly](https://github.com/user-attachments/assets/f3070888-5ae5-4532-a0af-5ecec09b04cd) if the embedded player is blocked.
+[Open the video directly](https://github.com/user-attachments/assets/353666f6-34e6-4917-8438-347e0c4ebf79) if the embedded player is blocked.
 
 ## Installation
 
@@ -168,12 +168,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for more.
 
 Created by [WideFix](https://widefix.com).
 
-The demo music uses modified sounds from Freesound:
-
-- Bass: [Spol](https://freesound.org/people/Spol/sounds/78072/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
-- Vocals: [mushino](https://freesound.org/people/mushino/sounds/455153/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- Drums: [RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/463606/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
-- Keys: [1LOVE](https://freesound.org/people/1LOVE/sounds/825661/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The demo music is adapted from [Master and Emissary stems](https://freesound.org/people/theDiscoParticipationMatrix/packs/30536/)
+by theDiscoParticipationMatrix, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## License
 
