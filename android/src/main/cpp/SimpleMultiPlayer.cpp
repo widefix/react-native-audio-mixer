@@ -34,7 +34,8 @@ using namespace parselib;
 
 namespace iolib {
 
-    constexpr int32_t kBufferSizeInBursts = 2; // Use 2 bursts as the buffer size (double buffer)
+    constexpr int32_t kMinBufferSizeInBursts = 2;
+    constexpr int32_t kMinBufferMillis = 20;
 
     SimpleMultiPlayer::SimpleMultiPlayer()
             : mChannelCount(0), mOutputReset(false), mSampleRate(0), mNumSampleSources(0), position(0), isPlaying(false)
@@ -138,16 +139,24 @@ namespace iolib {
             return false;
         }
 
-        // Reduce stream latency by setting the buffer size to a multiple of the burst size
+        // A whole number of bursts, at least kMinBufferMillis. Oboe caps it at the stream's capacity.
         // Note: this will fail with ErrorUnimplemented if we are using a callback with OpenSL ES
         // See oboe::AudioStreamBuffered::setBufferSizeInFrames
-        result = mAudioStream->setBufferSizeInFrames(
-                mAudioStream->getFramesPerBurst() * kBufferSizeInBursts);
-        if (result != Result::OK) {
+        const int32_t burst = std::max(1, mAudioStream->getFramesPerBurst());
+        const int32_t minFrames = mAudioStream->getSampleRate() * kMinBufferMillis / 1000;
+        const int32_t bursts = std::max(kMinBufferSizeInBursts, (minFrames + burst - 1) / burst);
+        auto bufferSize = mAudioStream->setBufferSizeInFrames(burst * bursts);
+        if (bufferSize) {
+            __android_log_print(
+                    ANDROID_LOG_INFO,
+                    TAG,
+                    "buffer %d frames (burst %d, capacity %d)",
+                    bufferSize.value(), burst, mAudioStream->getBufferCapacityInFrames());
+        } else {
             __android_log_print(
                     ANDROID_LOG_WARN,
                     TAG,
-                    "setBufferSizeInFrames failed. Error: %s", convertToText(result));
+                    "setBufferSizeInFrames failed. Error: %s", convertToText(bufferSize.error()));
         }
 
         mSampleRate = mAudioStream->getSampleRate();
